@@ -82,8 +82,11 @@ export function robloxWeather(project: SkyProject, hour = project.dayCycle.hour)
       offset: 0.25,
       color: palette.horizon,
       decay: scaleColor(mixColor(palette.zenith, palette.horizon, 0.3), 0.8),
-      glare: round(atmosphere.scattering * 2),
-      haze: round(atmosphere.haze * 2.5),
+      // Glare and strong Haze paint over the skybox in Roblox: Glare 1.4 with a
+      // low sun turned the whole sky the Atmosphere color in Studio. The
+      // painted sky already carries its own sun glow and horizon haze.
+      glare: 0,
+      haze: round(atmosphere.haze * 1.5),
     },
   };
 }

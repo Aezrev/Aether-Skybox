@@ -31,7 +31,7 @@ export function DayCycleSection({ basic }: { basic: boolean }) {
         <RangeField layer="dayCycle" name="hour" label="Time of day" description="Hour on a 24-hour clock. It sets the sun position, sky palette and night layers." unit="h" />
         {!basic && (
           <>
-            <RangeField layer="dayCycle" name="latitude" label="Latitude" description="Matches Roblox Lighting.GeographicLatitude. It sets how high the sun climbs at noon." unit="°" />
+            <RangeField layer="dayCycle" name="latitude" label="Latitude" description="Matches Roblox Lighting.GeographicLatitude. Like Roblox, the noon sun is highest at 23.5° and lower toward either pole." unit="°" />
             <RangeField layer="dayCycle" name="sunriseAzimuth" label="Sunrise direction" description="Azimuth where the sun rises at 06:00. It sets in the opposite direction at 18:00." unit="°" />
           </>
         )}

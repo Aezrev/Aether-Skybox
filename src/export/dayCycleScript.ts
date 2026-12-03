@@ -203,15 +203,15 @@ local function blendLighting(hour)
     end
 end
 
--- Same sun model Aether used to render the sky: an equinox day at LATITUDE.
+-- Same sun model Aether used to render the sky, which follows Roblox's own:
+-- a circle around the east-west axis leaning south by LATITUDE - 23.5°.
 local function expectedSunDirection(hour)
-    local hourAngle = math.rad((hour - 12) * 15)
-    local phi = math.rad(LATITUDE)
+    local hourAngle = math.rad(hour * 15)
+    local lean = math.rad(LATITUDE - 23.5)
     local rise = math.rad(SUNRISE_AZIMUTH)
     local east = Vector3.new(math.sin(rise), 0, -math.cos(rise))
-    local north = Vector3.new(-math.cos(rise), 0, -math.sin(rise))
-    local s, c = -math.sin(hourAngle), math.cos(hourAngle)
-    return (east * s - north * (c * math.sin(phi)) + Vector3.yAxis * (c * math.cos(phi))).Unit
+    local south = Vector3.new(math.cos(rise), 0, math.sin(rise))
+    return (east * (math.sin(hourAngle) * math.cos(lean)) - Vector3.yAxis * (math.cos(hourAngle) * math.cos(lean)) + south * math.sin(lean)).Unit
 end
 
 -- Warn once if Roblox's sun and the painted sky disagree by more than 15°.

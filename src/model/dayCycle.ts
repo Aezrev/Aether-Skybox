@@ -10,25 +10,31 @@ export interface SunPosition {
   direction: Vec3;
 }
 
+/** Roblox offsets the sun's daily circle by this many degrees from its latitude. */
+export const ROBLOX_SUN_TILT = 23.5;
+
 /**
- * Sun direction for an hour of the day, on an equinox day at the given latitude.
- * The sun rises at `sunriseAzimuth` at 06:00, peaks at 90° − |latitude| at
- * noon and sets opposite the sunrise at 18:00. Azimuth uses the editor's
- * convention: 0° faces −Z and 90° faces +X.
+ * Sun direction for an hour of the day, following Roblox's own sun so painted
+ * skies line up with Lighting:GetSunDirection(). Roblox moves the sun on a
+ * circle around the east-west axis: it rises due east at 06:00, sets due west
+ * at 18:00, and the whole circle leans toward the south (north for negative
+ * values) by latitude − 23.5°. Noon elevation is 90° − |latitude − 23.5°|.
+ * `sunriseAzimuth` is the east direction; Roblox's is 90°. Azimuth uses the
+ * editor's convention: 0° faces −Z and 90° faces +X.
  */
 export function sunPosition(hour: number, latitude: number, sunriseAzimuth: number): SunPosition {
-  const hourAngle = (hour - 12) * 15 * DEGREES;
-  const phi = latitude * DEGREES;
+  const hourAngle = hour * 15 * DEGREES;
+  const lean = (latitude - ROBLOX_SUN_TILT) * DEGREES;
   const rise = sunriseAzimuth * DEGREES;
   const east: Vec3 = [Math.sin(rise), 0, -Math.cos(rise)];
-  // North is 90° counter-clockwise from east when viewed from above.
-  const north: Vec3 = [-Math.cos(rise), 0, -Math.sin(rise)];
-  const s = -Math.sin(hourAngle);
-  const c = Math.cos(hourAngle);
+  // South is 90° clockwise from east when viewed from above.
+  const south: Vec3 = [Math.cos(rise), 0, Math.sin(rise)];
+  const across = Math.sin(hourAngle) * Math.cos(lean);
+  const toward = Math.sin(lean);
   const direction: Vec3 = [
-    s * east[0] - c * Math.sin(phi) * north[0],
-    c * Math.cos(phi),
-    s * east[2] - c * Math.sin(phi) * north[2],
+    across * east[0] + toward * south[0],
+    -Math.cos(hourAngle) * Math.cos(lean),
+    across * east[2] + toward * south[2],
   ];
   const elevation = Math.asin(Math.max(-1, Math.min(1, direction[1]))) / DEGREES;
   const azimuth = ((Math.atan2(direction[0], -direction[2]) / DEGREES) + 360) % 360;
