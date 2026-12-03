@@ -9,7 +9,7 @@ export type { CaptureKind, FaceSize } from './archive';
 export type ArchiveResult = Awaited<ReturnType<typeof renderArchive>>;
 export type WorkerRequest = {
   project: SkyProject;
-  settings: Pick<ExportOptions, 'size' | 'kind' | 'panorama' | 'phases' | 'bakeSun'>;
+  settings: Pick<ExportOptions, 'size' | 'kind' | 'panorama' | 'phases' | 'bakeSun' | 'drift' | 'clouds' | 'switchMode'>;
 };
 export type WorkerUpdate =
   | { type: 'ready' | 'unavailable' }
@@ -19,7 +19,7 @@ export type WorkerUpdate =
 
 function renderWithWorker(project: SkyProject, options: ExportOptions) {
   return new Promise<ArchiveResult | null>((resolve, reject) => {
-    const { size, kind, panorama, phases, bakeSun, signal, onProgress } = options;
+    const { size, kind, panorama, phases, bakeSun, drift, clouds, switchMode, signal, onProgress } = options;
     signal.throwIfAborted();
 
     let worker: Worker;
@@ -64,7 +64,7 @@ function renderWithWorker(project: SkyProject, options: ExportOptions) {
       else resolve(null);
     };
     try {
-      worker.postMessage({ project, settings: { size, kind, panorama, phases, bakeSun } } satisfies WorkerRequest);
+      worker.postMessage({ project, settings: { size, kind, panorama, phases, bakeSun, drift, clouds, switchMode } } satisfies WorkerRequest);
     } catch (error) {
       cleanup();
       reject(error);

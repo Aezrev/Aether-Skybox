@@ -44,7 +44,7 @@ export function DayCycleSection({ basic }: { basic: boolean }) {
             <ColorField layer="dayCycle" name="nightZenith" label="Night zenith" />
             <ColorField layer="dayCycle" name="nightHorizon" label="Night horizon" />
           </div>
-          <p className="section-note">Atmosphere colors are the full-daylight palette. Stars, nebula, gas, galaxy and aurora fade in after sunset when their layers are on.</p>
+          <p className="section-note">Atmosphere colors are the full-daylight palette. Stars, nebula, gas, galaxy, dust and aurora fade in as the sun sets, first in the darker upper sky, when their layers are on.</p>
         </>
       )}
     </PanelSection>

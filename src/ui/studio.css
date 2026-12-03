@@ -1008,3 +1008,8 @@ h1, h2, h3, p { margin: 0; }
 }
 
 .export-dialog.is-exporting::backdrop { backdrop-filter: none; }
+
+.copy-cloud-colors {
+  justify-self: start;
+  margin-bottom: 10px;
+}

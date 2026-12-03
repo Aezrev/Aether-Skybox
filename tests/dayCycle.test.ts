@@ -90,3 +90,12 @@ test('schema 6 projects migrate with sun rays off and the new cloud layers disab
   assert.deepEqual(migrated.dayCycle, current.dayCycle);
   assert.deepEqual(migrated, { ...current, atmosphere: { ...current.atmosphere, sunRays: 0 }, midClouds, cloudSea });
 });
+
+test('space layers start fading in while the sun is still just above the horizon', () => {
+  const project = { ...cycleProject, nebula: { ...cycleProject.nebula, enabled: true }, galaxy: { ...cycleProject.galaxy, enabled: true } };
+  const dusk = evaluateDayCycle({ ...project, dayCycle: { ...project.dayCycle, hour: 17.5 } });
+  assert.ok(dusk.stars.brightness > 0.5 * project.stars.brightness);
+  assert.ok(dusk.nebula.strength > 0 && dusk.galaxy.brightness > 0);
+  const noon = evaluateDayCycle({ ...project, dayCycle: { ...project.dayCycle, hour: 12 } });
+  assert.equal(noon.galaxy.brightness, 0);
+});

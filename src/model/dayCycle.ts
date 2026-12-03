@@ -107,7 +107,8 @@ export function evaluateDayCycle(project: SkyProject, hour = project.dayCycle.ho
     shadowColor: scaleColor(clouds.shadowColor, 0.35 + 0.65 * light),
     edgeColor: scaleColor(mixColor(clouds.edgeColor, twilightHorizon, amounts.twilight * 0.6), light),
   });
-  const space = amounts.night;
+  // Space layers fade in as daylight drops; the shader still hides them where the sky is bright.
+  const space = 1 - amounts.day;
   return {
     ...project,
     clouds: cloudTint(project.clouds),
@@ -173,6 +174,7 @@ export const CYCLE_PHASES = {
   4: [0, 6, 12, 18],
   6: [0, 5.5, 7, 12, 17, 18.5],
   8: [0, 4.5, 6, 8, 12, 16, 18, 19.5],
+  12: [0, 3.5, 5, 6, 7, 9, 12, 15, 17, 18, 19, 20.5],
 } as const;
 
 export type CyclePhaseCount = keyof typeof CYCLE_PHASES;
