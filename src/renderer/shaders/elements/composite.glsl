@@ -28,12 +28,7 @@ ElementLayers drawElements(vec3 direction, float pixelAngle, float time) {
     ElementStyle style = ElementStyle(base.rgb, accent.rgb, accent.a, variation.x, motionTime, aa);
     int kind = int(up.w);
 
-    vec4 drawing;
-    if (kind <= E_ARCHES) drawing = landscapeElement(kind, p, style);
-    else if (kind <= E_RIBBONS) drawing = arcaneElement(kind, p, style);
-    else if (kind <= E_ARTIFICIAL) drawing = celestialElement(kind, p, style);
-    else drawing = creatureElement(kind, p, style);
-    drawing *= base.a * edge;
+    vec4 drawing = drawElementKind(kind, p, style) * base.a * edge;
     if (index < uCelestialElements) layers.celestial = layers.celestial * (1.0 - drawing.a) + drawing;
     else layers.scenery = layers.scenery * (1.0 - drawing.a) + drawing;
   }

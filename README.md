@@ -38,6 +38,12 @@ For the browser integration tests, leave the editor running and pass the path to
 AETHER_CHROMIUM=/path/to/chromium npm run test:browser
 ```
 
+Preset thumbnails are saved images in `public/presets`. After changing a preset, leave the editor running and regenerate them. On Windows the script uses Edge unless `AETHER_CHROMIUM` is set.
+
+```sh
+npm run thumbnails
+```
+
 Set `AETHER_TEST_URL` to test a different URL. Set `AETHER_SOFTWARE_WEBGL=1` to use Chromium's SwiftShader driver in a test environment without a compatible GPU.
 
 ## Editor
@@ -82,7 +88,8 @@ Clouds and fog composite over the elements, and export bakes each element at the
 
 - `src/model` validates versioned projects and derives deterministic named sub-seeds from the original seed text.
 - `src/state` owns the shared project, bounded undo history and local persistence.
-- `src/presets` defines parameter-only skies. The editor renders their thumbnails with the shared shader.
+- `src/presets` defines parameter-only skies. `npm run thumbnails` renders their thumbnails with the shared shader and saves them, so opening the editor compiles no extra shaders.
+- `src/renderer/SkyRenderer.ts` compiles shaders in the background with `KHR_parallel_shader_compile` where the browser supports it. The viewport keeps its last frame and shows **Compiling shader…** meanwhile. A scene with elements gets a shader built only for the element kinds it uses. Compiling all 46 kinds at once takes over a minute on Windows Direct3D; a few kinds add seconds.
 - `src/renderer` owns the Three.js lifecycle, rotation-only camera, uniform binding and GLSL passes. The shader samples normalized world directions. Stars, gas, galaxy, and nebula sit behind up to four procedurally shaded bodies, with seeded dust attenuating the background. An animated aurora lies behind two independently seeded spherical cloud shells. The clouds use Beer–Lambert transmittance, directional lighting, and world-space wind. Foreground fog composites over the clouds. One exposure, tone-mapping, and sRGB pass applies to the complete image.
 - `src/model/elements.ts` defines the element catalog and parameter ranges. `src/renderer/shaders/elements` draws the shapes from signed distances, seeded noise, and angular light. The renderer projects each world ray into an element's local basis, sorts elements by depth, and uses the same scene data for the viewport and each export face.
 - `src/export` maps image bases to Roblox properties, flips framebuffer rows, and writes PNGs from a single frozen project and time. Large faces and panoramas sample full-image coordinates in tiles. A worker renders and encodes large exports when the browser supports offscreen WebGL. The exporter reuses one image canvas and reports progress per tile. Cancel stops the worker immediately or the main-thread fallback at its next tile boundary.

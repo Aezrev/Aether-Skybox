@@ -15,9 +15,16 @@ import {
 import type { SkyProject } from '../model/schema';
 import { rayScale, viewBasis } from './directions';
 import type { CameraView, Projection, ProjectionOptions, RayBasis } from './directions';
-import { fragmentShader, vertexShader } from './shaders';
+import { buildFragmentShader, elementShaderKinds, vertexShader } from './shaders';
 import { makeUniforms, setRayUniforms, setSkyUniforms } from './uniforms';
 import { setElementUniforms } from './elementUniforms';
+
+/** Element shaders kept compiled, one per combination of element kinds. */
+const ELEMENT_SHADER_CACHE = 4;
+
+function elementShaderKey(project: SkyProject) {
+  return elementShaderKinds(project.elements.filter((item) => item.enabled && item.opacity > 0).map((item) => item.kind)).join(',');
+}
 
 export class SkyRenderer {
   private renderer: WebGLRenderer;
@@ -25,8 +32,10 @@ export class SkyRenderer {
   private scene = new Scene();
   private geometry = new PlaneGeometry(2, 2);
   private uniforms = makeUniforms();
-  private material = this.makeMaterial({});
-  private elementMaterial = this.makeMaterial({ AETHER_SCENE_ELEMENTS: 1 });
+  private material = this.makeMaterial(buildFragmentShader());
+  private elementMaterials = new Map<string, ShaderMaterial>();
+  private compiled = new WeakSet<ShaderMaterial>();
+  private compiling = new Map<ShaderMaterial, Promise<void>>();
   private screen = new Mesh(this.geometry, this.material);
   private target: WebGLRenderTarget | null = null;
   private currentProject: SkyProject | null = null;
@@ -44,7 +53,6 @@ export class SkyRenderer {
     } catch {
       this.geometry.dispose();
       this.material.dispose();
-      this.elementMaterial.dispose();
       this.uniforms.uElementAtlas.value.dispose();
       throw new Error('WebGL 2 is unavailable. Enable browser hardware acceleration to render a sky.');
     }
@@ -64,11 +72,62 @@ export class SkyRenderer {
     this.scene.add(this.screen);
   }
 
-  private makeMaterial(defines: Record<string, number>) {
+  private makeMaterial(fragmentShader: string) {
     return new ShaderMaterial({
-      glslVersion: GLSL3, uniforms: this.uniforms, vertexShader, fragmentShader, defines,
+      glslVersion: GLSL3, uniforms: this.uniforms, vertexShader, fragmentShader,
       depthTest: false, depthWrite: false, toneMapped: false,
     });
+  }
+
+  /** The shader that draws this project: the plain sky, or one built for its element kinds. */
+  private materialFor(project: SkyProject, axes: boolean) {
+    const key = axes ? '' : elementShaderKey(project);
+    if (!key) return this.material;
+    let material = this.elementMaterials.get(key);
+    if (material) {
+      // Refresh the entry so the least recently used shader is evicted first.
+      this.elementMaterials.delete(key);
+    } else {
+      material = this.makeMaterial(buildFragmentShader(key.split(',') as Parameters<typeof buildFragmentShader>[0]));
+    }
+    this.elementMaterials.set(key, material);
+    for (const [oldKey, old] of this.elementMaterials) {
+      if (this.elementMaterials.size <= ELEMENT_SHADER_CACHE) break;
+      if (old === this.screen.material || this.compiling.has(old)) continue;
+      this.elementMaterials.delete(oldKey);
+      old.dispose();
+    }
+    return material;
+  }
+
+  /** Whether drawing this project would use a shader that has finished compiling. */
+  isReady(project: SkyProject, axes = false) {
+    return this.compiled.has(this.materialFor(project, axes));
+  }
+
+  /**
+   * Compiles the project's shader without blocking the page, where the browser
+   * supports KHR_parallel_shader_compile. Elsewhere it compiles immediately.
+   */
+  prepare(project: SkyProject, axes = false): Promise<void> {
+    const material = this.materialFor(project, axes);
+    if (this.compiled.has(material)) return Promise.resolve();
+    const pending = this.compiling.get(material);
+    if (pending) return pending;
+    const previous = this.screen.material;
+    this.screen.material = material;
+    let started: Promise<unknown>;
+    try {
+      started = this.renderer.compileAsync(this.scene, this.camera);
+    } finally {
+      this.screen.material = previous;
+    }
+    const done = started.then(() => {
+      this.compiled.add(material);
+      this.compiling.delete(material);
+    });
+    this.compiling.set(material, done);
+    return done;
   }
 
   get contextLost() {
@@ -93,8 +152,11 @@ export class SkyRenderer {
       this.currentProject = project;
     }
     setRayUniforms(this.uniforms, basis, scale, axes, height, steps, options);
-    this.screen.material = this.uniforms.uElementCount.value > 0 && !axes ? this.elementMaterial : this.material;
+    const material = this.materialFor(project, axes);
+    this.screen.material = material;
     this.renderer.render(this.scene, this.camera);
+    // A synchronous draw compiles the shader if it was not ready yet.
+    this.compiled.add(material);
   }
 
   preview(
@@ -167,7 +229,8 @@ export class SkyRenderer {
     this.target?.dispose();
     this.geometry.dispose();
     this.material.dispose();
-    this.elementMaterial.dispose();
+    for (const material of this.elementMaterials.values()) material.dispose();
+    this.elementMaterials.clear();
     this.uniforms.uElementAtlas.value.dispose();
     this.renderer.dispose();
   }

@@ -4,8 +4,6 @@ import {
   Box, ChevronDown, Compass, Hand, Maximize, Minimize, Minus, Mouse, Plus, RotateCcw, ScanLine, TriangleAlert,
 } from 'lucide-react';
 import type { SkyProject } from '../model/schema';
-import { presets } from '../presets/atmospheres';
-import { renderThumbnail } from '../presets/thumbnails';
 import { DEFAULT_VIEW, MAX_FOV, MIN_FOV, updateView } from '../renderer/directions';
 import type { CameraView, Projection } from '../renderer/directions';
 import { SkyRenderer } from '../renderer/SkyRenderer';
@@ -22,7 +20,6 @@ interface ViewportProps {
   rendererRef: RefObject<SkyRenderer | null>;
   status: RendererStatus;
   onStatus: (status: RendererStatus) => void;
-  onThumbnail: (id: string, image: string) => void;
   playing: boolean;
   speed: number;
   onPlay: () => void;
@@ -62,7 +59,7 @@ function orientationText(view: CameraView) {
 }
 
 export function Viewport({
-  project, rendererRef, status, onStatus, onThumbnail, playing, speed, onPlay, onTime, onSpeed,
+  project, rendererRef, status, onStatus, playing, speed, onPlay, onTime, onSpeed,
 }: ViewportProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -75,7 +72,6 @@ export function Viewport({
   const isReady = useRef(false);
   const frame = useRef<number | null>(null);
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
-  const thumbnailIds = useRef(new Set<string>());
   const adjusting = useRef(false);
   const editing = useSkyStore((state) => state.editStart !== null);
 
@@ -87,8 +83,9 @@ export function Viewport({
   const [attempt, setAttempt] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
+  const [compiling, setCompiling] = useState(false);
 
-  const schedule = useCallback(() => {
+  const schedule = useCallback(function schedule() {
     if (frame.current !== null) return;
     frame.current = requestAnimationFrame(() => {
       frame.current = null;
@@ -101,6 +98,15 @@ export function Viewport({
       const next = renderDimensions(canvas, interactive, quality.scale);
       if (!next.width || !next.height) return;
       try {
+        if (!renderer.isReady(projectRef.current, axesRef.current)) {
+          // Compile in the background and keep showing the last frame meanwhile.
+          setCompiling(true);
+          renderer.prepare(projectRef.current, axesRef.current).then(() => {
+            if (rendererRef.current === renderer) schedule();
+          }, (error: Error) => onStatus({ state: 'error', message: error.message }));
+          return;
+        }
+        setCompiling(false);
         renderer.preview(projectRef.current, viewRef.current, next.width, next.height, axesRef.current, interactive, projectionRef.current, quality.steps);
         setDimensions((size) => size.width === next.width && size.height === next.height ? size : next);
         if (!isReady.current) {
@@ -169,28 +175,6 @@ export function Viewport({
       }
     };
   }, [attempt, onStatus, rendererRef, schedule]);
-
-  useEffect(() => {
-    if (status.state !== 'ready' || playing) return;
-    const queue = presets.filter((preset) => !thumbnailIds.current.has(preset.id));
-    if (!queue.length) return;
-    let timer: ReturnType<typeof setTimeout>;
-    function nextThumbnail() {
-      const preset = queue.shift();
-      const renderer = rendererRef.current;
-      if (!preset || !renderer || renderer.contextLost) return;
-      try {
-        const image = renderThumbnail(renderer, preset);
-        thumbnailIds.current.add(preset.id);
-        onThumbnail(preset.id, image);
-      } catch (error) {
-        console.warn('Aether could not generate a preset thumbnail.', error);
-      }
-      if (queue.length) timer = setTimeout(nextThumbnail, 60);
-    }
-    timer = setTimeout(nextThumbnail, 120);
-    return () => clearTimeout(timer);
-  }, [status.state, onThumbnail, playing, rendererRef]);
 
   const changeView = useCallback((patch: Partial<CameraView>) => {
     const next = updateView({ ...viewRef.current, ...patch });
@@ -344,6 +328,7 @@ export function Viewport({
                   {crossLabels.map(({ text, column, row }) => <span key={text} style={{ gridColumn: column, gridRow: row }}>{text}</span>)}
                 </div>
               )}
+              {compiling && <div className="compile-badge" role="status">Compiling shader…</div>}
               {fullscreen && (
                 <IconButton label="Exit fullscreen" className="exit-fullscreen" onClick={toggleFullscreen}>
                   <Minimize size={17} />
@@ -370,7 +355,10 @@ export function Viewport({
                   </button>
                 </>
               ) : (
-                <span>{status.state === 'lost' ? 'Restoring the WebGL context…' : 'Rendering the sky…'}</span>
+                <span>
+                  {status.state === 'lost' ? 'Restoring the WebGL context…'
+                    : compiling ? 'Compiling the sky shader. The first visit can take a few seconds…' : 'Rendering the sky…'}
+                </span>
               )}
             </div>
           )}

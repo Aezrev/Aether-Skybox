@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Download, FolderOpen, HardDrive, PencilLine, Redo2, Save, TriangleAlert, Undo2 } from 'lucide-react';
 import { downloadArchive } from '../export/cubemap';
 import { MAX_TITLE_LENGTH, parseProject } from '../model/schema';
@@ -28,7 +28,6 @@ export function App() {
   const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [status, setStatus] = useState<RendererStatus>({ state: 'starting' });
-  const [thumbnails, setThumbnails] = useState<Record<string, string>>({});
   const [localStorageAvailable, setLocalStorageAvailable] = useState(true);
   const [notice, setNotice] = useState<{ message: string; error?: boolean } | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -75,10 +74,6 @@ export function App() {
       setNotice({ message: error instanceof SyntaxError ? 'This file is not valid project JSON.' : (error as Error).message, error: true });
     }
   }
-
-  const storeThumbnail = useCallback((id: string, image: string) => {
-    setThumbnails((existing) => ({ ...existing, [id]: image }));
-  }, []);
 
   useEffect(() => {
     setLocalStorageAvailable(saveLocalProject(useSkyStore.getState().project));
@@ -166,8 +161,8 @@ export function App() {
       </header>
 
       <div className={`workspace ${presetsCollapsed ? 'presets-collapsed' : ''} ${inspectorCollapsed ? 'inspector-collapsed' : ''}`}>
-        <PresetsPanel thumbnails={thumbnails} collapsed={presetsCollapsed} onToggle={() => setPresetsCollapsed(!presetsCollapsed)} />
-        <Viewport project={project} rendererRef={renderer} status={status} onStatus={setStatus} onThumbnail={storeThumbnail}
+        <PresetsPanel collapsed={presetsCollapsed} onToggle={() => setPresetsCollapsed(!presetsCollapsed)} />
+        <Viewport project={project} rendererRef={renderer} status={status} onStatus={setStatus}
           playing={playing} speed={speed} onPlay={() => setPlaying(!playing)} onTime={setTime} onSpeed={setSpeed} />
         <Inspector collapsed={inspectorCollapsed} onToggle={() => setInspectorCollapsed(!inspectorCollapsed)} />
       </div>

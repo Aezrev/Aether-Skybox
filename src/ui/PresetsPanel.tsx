@@ -7,13 +7,16 @@ import { useSkyStore } from '../state/skyStore';
 import { CommitInput, IconButton } from './controls';
 import { VariationDialog } from './VariationDialog';
 
+// Saved images: rendering them live would compile extra shaders on every first visit.
+// Regenerate with `npm run thumbnails` after changing a preset.
+const thumbnailUrl = (id: string) => `${import.meta.env.BASE_URL}presets/${id}.webp`;
+
 interface PresetsPanelProps {
-  thumbnails: Readonly<Record<string, string>>;
   collapsed: boolean;
   onToggle: () => void;
 }
 
-export function PresetsPanel({ thumbnails, collapsed, onToggle }: PresetsPanelProps) {
+export function PresetsPanel({ collapsed, onToggle }: PresetsPanelProps) {
   const [variationOpen, setVariationOpen] = useState(false);
   const [settings, setSettings] = useState({ strength: 0.45, target: 'all' as VariationTarget, locks: [] as VariationGroup[] });
   const current = useSkyStore((state) => state.project.presetId);
@@ -42,7 +45,8 @@ export function PresetsPanel({ thumbnails, collapsed, onToggle }: PresetsPanelPr
                 onClick={() => selectPreset(preset)}
               >
                 <span className="preset-image">
-                  {thumbnails[preset.id] && <img src={thumbnails[preset.id]} alt="" draggable={false} />}
+                  <img src={thumbnailUrl(preset.id)} alt="" draggable={false} loading="lazy"
+                    onError={(event) => { event.currentTarget.hidden = true; }} />
                 </span>
                 <span className="preset-name">
                   {preset.name}

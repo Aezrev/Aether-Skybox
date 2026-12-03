@@ -1,5 +1,6 @@
 import { ROBLOX_FACES } from '../../export/faces';
-import { elementKinds } from '../../model/elements';
+import { elementCatalog, elementKinds } from '../../model/elements';
+import type { ElementKind } from '../../model/elements';
 import type { RayBasis } from '../directions';
 import vertexShader from './sky.vert.glsl?raw';
 import noise from './noise.glsl?raw';
@@ -38,11 +39,39 @@ const elementTable = elementKinds.map((kind, index) => {
   return `const int E_${name} = ${index};`;
 });
 
+const groupDrawers = {
+  landscapes: 'landscapeElement',
+  arcane: 'arcaneElement',
+  celestial: 'celestialElement',
+  creatures: 'creatureElement',
+} as const;
+
+/**
+ * Draws only the listed element kinds. Each branch passes its kind as a
+ * constant, so the compiler can discard every shape the scene does not use.
+ * On Direct3D, compiling all 46 shapes takes over a minute; a few take seconds.
+ */
+function elementDispatcher(kinds: readonly ElementKind[]) {
+  const branches = kinds.map((kind) => {
+    const index = elementKinds.indexOf(kind);
+    return `  if (kind == ${index}) return ${groupDrawers[elementCatalog[kind][0]]}(${index}, p, style);`;
+  });
+  return ['vec4 drawElementKind(int kind, vec2 p, ElementStyle style) {', ...branches, '  return vec4(0);', '}'].join('\n');
+}
+
+/** Unique element kinds in catalog order. Each list names one compiled shader. */
+export function elementShaderKinds(kinds: Iterable<ElementKind>) {
+  const used = new Set(kinds);
+  return elementKinds.filter((kind) => used.has(kind));
+}
+
 export { vertexShader };
-export const fragmentShader = [
-  noise, atmosphere, stars, moon, clouds, nebula, space, aurora,
-  '#ifdef AETHER_SCENE_ELEMENTS',
-  ...elementTable, elementCommon, landscapes, arcane, celestial, creatures, elementComposite,
-  '#endif',
-  evaluate, ...faceTable, axes, compose,
-].join('\n');
+
+export function buildFragmentShader(kinds: readonly ElementKind[] = []) {
+  const elements = kinds.length
+    ? ['#define AETHER_SCENE_ELEMENTS', ...elementTable, elementCommon, landscapes, arcane, celestial, creatures, elementDispatcher(kinds), elementComposite]
+    : [];
+  return [noise, atmosphere, stars, moon, clouds, nebula, space, aurora, ...elements, evaluate, ...faceTable, axes, compose].join('\n');
+}
+
+export const fragmentShader = buildFragmentShader();
