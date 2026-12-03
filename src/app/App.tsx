@@ -132,7 +132,7 @@ export function App() {
     <div className="studio">
       <header className="studio-bar">
         <div className="brand">
-          <img src="/aether.svg" width="36" height="36" alt="" />
+          <img src={`${import.meta.env.BASE_URL}aether.svg`} width="36" height="36" alt="" />
           <div className="brand-type">
             <h1>Aether</h1>
             <span>Skybox Studio</span>
