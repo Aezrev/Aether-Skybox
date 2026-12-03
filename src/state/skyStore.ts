@@ -51,6 +51,8 @@ interface SkyState {
   setSunEnabled: (enabled: boolean) => void;
   setCloudShape: (value: CloudShape, layer?: CloudLayer) => void;
   setGalaxyProfile: (value: GalaxyProfile) => void;
+  /** Give a cloud layer the body, shadow and lining colors of the main Clouds layer. */
+  copyCloudColors: (layer: CloudLayer) => void;
   setTime: (time: number, record?: boolean) => void;
   replaceProject: (project: SkyProject) => void;
   addBody: (kind: BodyKind) => string | undefined;
@@ -165,6 +167,11 @@ export const useSkyStore = create<SkyState>((set, get) => {
     setGalaxyProfile: (profile) => {
       get().commitEdit();
       updateLayer('galaxy', { profile });
+    },
+    copyCloudColors: (layer) => {
+      get().commitEdit();
+      const { baseColor, shadowColor, edgeColor } = get().project.clouds;
+      updateLayer(layer, { baseColor, shadowColor, edgeColor });
     },
     setTime: (time, record = true) => {
       if (!Number.isFinite(time)) return;

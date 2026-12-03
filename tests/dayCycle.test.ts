@@ -12,19 +12,36 @@ const near = (actual: number, expected: number, tolerance = 1e-6) =>
 
 const cycleProject = { ...defaultProject, stars: { ...defaultProject.stars, enabled: true }, dayCycle: { ...defaultProject.dayCycle, enabled: true } };
 
-test('the sun rises at the sunrise azimuth, peaks at 90° minus latitude and sets opposite', () => {
+test('the sun follows Roblox: due east at 06:00, highest at noon, leaning south by latitude − 23.5°', () => {
+  const lean = 41.7 - 23.5;
   const rise = sunPosition(6, 41.7, 90);
   near(rise.elevation, 0);
-  near(rise.azimuth, 90);
+  near(rise.azimuth, 90 + lean);
   const noon = sunPosition(12, 41.7, 90);
-  near(noon.elevation, 90 - 41.7);
+  near(noon.elevation, 90 - lean);
   near(noon.azimuth, 180);
   const set = sunPosition(18, 41.7, 90);
   near(set.elevation, 0);
-  near(set.azimuth, 270);
+  near(set.azimuth, 270 - lean);
   assert.ok(sunPosition(0, 41.7, 90).elevation < -40);
   near(sunPosition(12, -30, 90).azimuth, 0);
   near(sunPosition(9, 20, 33).azimuth, (sunPosition(9, 20, 0).azimuth + 33) % 360, 1e-6);
+});
+
+test('sun directions match Lighting:GetSunDirection() measured in Roblox Studio', () => {
+  // [latitude, hour, Roblox direction]
+  const samples: [number, number, [number, number, number]][] = [
+    [65, 0, [0, -0.749, 0.663]],
+    [65, 6, [0.749, 0, 0.663]],
+    [65, 9, [0.530, 0.530, 0.663]],
+    [65, 15, [-0.530, 0.530, 0.663]],
+    [0, 12, [0, 0.917, -0.399]],
+    [0, 9, [0.648, 0.648, -0.399]],
+    [41.7, 4.59, [0.886, -0.343, 0.312]],
+  ];
+  for (const [latitude, hour, expected] of samples) {
+    sunPosition(hour, latitude, 90).direction.forEach((value, index) => near(value, expected[index], 2e-3));
+  }
 });
 
 test('sun directions agree with the renderer basis for the same azimuth and elevation', () => {
@@ -40,7 +57,7 @@ test('the day cycle drives the sun, palette and night layers only when enabled',
   const noon = evaluateDayCycle({ ...cycleProject, dayCycle: { ...cycleProject.dayCycle, hour: 12 } });
   assert.equal(noon.atmosphere.zenith, defaultProject.atmosphere.zenith);
   assert.equal(noon.stars.brightness, 0);
-  near(noon.atmosphere.sunElevation, 90 - cycleProject.dayCycle.latitude);
+  near(noon.atmosphere.sunElevation, 90 - Math.abs(cycleProject.dayCycle.latitude - 23.5));
   const midnight = evaluateDayCycle({ ...cycleProject, dayCycle: { ...cycleProject.dayCycle, hour: 0 } });
   assert.equal(midnight.atmosphere.zenith, cycleProject.dayCycle.nightZenith);
   assert.equal(midnight.atmosphere.horizon, cycleProject.dayCycle.nightHorizon);
@@ -89,4 +106,13 @@ test('schema 6 projects migrate with sun rays off and the new cloud layers disab
   assert.equal(migrated.cloudSea.enabled, false);
   assert.deepEqual(migrated.dayCycle, current.dayCycle);
   assert.deepEqual(migrated, { ...current, atmosphere: { ...current.atmosphere, sunRays: 0 }, midClouds, cloudSea });
+});
+
+test('space layers start fading in while the sun is still just above the horizon', () => {
+  const project = { ...cycleProject, nebula: { ...cycleProject.nebula, enabled: true }, galaxy: { ...cycleProject.galaxy, enabled: true } };
+  const dusk = evaluateDayCycle({ ...project, dayCycle: { ...project.dayCycle, hour: 17.5 } });
+  assert.ok(dusk.stars.brightness > 0.5 * project.stars.brightness);
+  assert.ok(dusk.nebula.strength > 0 && dusk.galaxy.brightness > 0);
+  const noon = evaluateDayCycle({ ...project, dayCycle: { ...project.dayCycle, hour: 12 } });
+  assert.equal(noon.galaxy.brightness, 0);
 });

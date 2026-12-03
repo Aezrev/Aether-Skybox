@@ -6,8 +6,17 @@ import type { CaptureKind, FaceSize } from '../export/cubemap';
 import { CYCLE_PHASES, formatHour } from '../model/dayCycle';
 import type { CyclePhaseCount } from '../model/dayCycle';
 import type { SkyProject } from '../model/schema';
+import { SWITCH_MODES } from '../export/robloxExtras';
+import type { SwitchMode } from '../export/robloxExtras';
 import type { SkyRenderer } from '../renderer/SkyRenderer';
 import { IconButton } from './controls';
+
+const SWITCH_LABELS: Record<SwitchMode, string> = { cut: 'Cut', haze: 'Haze veil', dome: 'Dome fade' };
+const SWITCH_TITLES: Record<SwitchMode, string> = {
+  cut: 'Swap skies in a single frame.',
+  haze: 'Swap behind a brief rise of Atmosphere haze.',
+  dome: 'Fade the old sky out on a dome mesh. Experimental.',
+};
 
 interface ExportDialogProps {
   project: SkyProject;
@@ -24,9 +33,12 @@ export function ExportDialog({ project, rendererRef, onClose, onDownload }: Expo
   const [includePanorama, setIncludePanorama] = useState(false);
   const [phaseCount, setPhaseCount] = useState<CyclePhaseCount>(4);
   const [bakeSun, setBakeSun] = useState(false);
+  const [drift, setDrift] = useState(false);
+  const [nativeClouds, setNativeClouds] = useState(false);
+  const [switchMode, setSwitchMode] = useState<SwitchMode>('cut');
   const cycleAvailable = project.dayCycle.enabled;
   const panorama = kind === 'sky' && includePanorama;
-  const outputCount = kind === 'cycle' ? phaseCount * 6 : panorama ? 7 : 6;
+  const outputCount = kind === 'cycle' ? phaseCount * (switchMode === 'dome' ? 7 : 6) : panorama ? 7 : 6;
   const [completed, setCompleted] = useState<number | null>(null);
   const [error, setError] = useState('');
   const pending = completed !== null;
@@ -60,6 +72,9 @@ export function ExportDialog({ project, rendererRef, onClose, onDownload }: Expo
         panorama,
         phases: phaseCount,
         bakeSun,
+        drift,
+        clouds: nativeClouds ? 'native' : 'painted',
+        switchMode,
         signal: task.signal,
         onProgress: setCompleted,
       });
@@ -95,7 +110,7 @@ export function ExportDialog({ project, rendererRef, onClose, onDownload }: Expo
       <h2 id="export-heading">Export cubemap</h2>
       <p id="export-description">
         {kind === 'cycle'
-          ? `${phaseCount} skies of six PNG faces each, and a LocalScript that switches them with Lighting.ClockTime.`
+          ? `${phaseCount} skies of six PNG faces each${switchMode === 'dome' ? ' plus a panorama' : ''}, and a LocalScript that switches them with Lighting.ClockTime.`
           : 'Six PNG faces and a setup script for Roblox Studio.'}
       </p>
 
@@ -145,12 +160,37 @@ export function ExportDialog({ project, rendererRef, onClose, onDownload }: Expo
         </fieldset>
       )}
       {kind === 'cycle' && (
+        <fieldset disabled={pending}>
+          <legend>Sky switch</legend>
+          <div className="export-options">
+            {SWITCH_MODES.map((mode) => (
+              <label key={mode} className={`export-option ${switchMode === mode ? 'selected' : ''}`} title={SWITCH_TITLES[mode]}>
+                <input type="radio" name="switch" checked={switchMode === mode} onChange={() => setSwitchMode(mode)} />
+                <span>{SWITCH_LABELS[mode]}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {kind === 'cycle' && (
         <label className="export-check">
           <input type="checkbox" checked={bakeSun} disabled={pending} onChange={(event) => setBakeSun(event.currentTarget.checked)} />
           Paint sun and moon into the sky <span>{bakeSun ? 'Roblox sun hidden' : 'Roblox sun moves'}</span>
         </label>
       )}
 
+      {kind !== 'axes' && (
+        <>
+          <label className="export-check">
+            <input type="checkbox" checked={drift} disabled={pending} onChange={(event) => setDrift(event.currentTarget.checked)} />
+            Drift the sky in Roblox <span>Turns Sky slowly</span>
+          </label>
+          <label className="export-check">
+            <input type="checkbox" checked={nativeClouds} disabled={pending} onChange={(event) => setNativeClouds(event.currentTarget.checked)} />
+            Use Roblox clouds &amp; atmosphere <span>{nativeClouds ? 'Not painted' : 'Painted'}</span>
+          </label>
+        </>
+      )}
       {kind === 'sky' && (
         <label className="export-check">
           <input type="checkbox" checked={includePanorama} disabled={pending} onChange={(event) => setIncludePanorama(event.currentTarget.checked)} />
@@ -158,11 +198,11 @@ export function ExportDialog({ project, rendererRef, onClose, onDownload }: Expo
         </label>
       )}
       <p className="export-note">
-        {kind === 'cycle' ? `Renders at ${CYCLE_PHASES[phaseCount].map(formatHour).join(', ')}. Without a painted sun, Roblox draws its own sun and moon, which move continuously.` : size === 4096 ? '4K renders take longer. Full 4K skybox display in Roblox Studio is unverified.' : 'Studio orientation verification is pending. Export the axis guide for an import check.'}
+        {kind === 'cycle' ? `Renders at ${CYCLE_PHASES[phaseCount].map(formatHour).join(', ')}. Without a painted sun, Roblox draws its own sun and moon, which move continuously.${switchMode === 'dome' ? ' Dome crossfade is experimental and adds a panorama per phase.' : ''}` : size === 4096 ? '4K renders take longer. Full 4K skybox display in Roblox Studio is unverified.' : 'Studio orientation verification is pending. Export the axis guide for an import check.'}
       </p>
       {pending && (
         <div className="export-progress" role="status">
-          <span>{completed === outputCount ? 'Packing ZIP…' : kind !== 'cycle' && completed >= 6 ? 'Rendering panorama…' : `Rendering face ${Math.floor(completed) + 1} of ${kind === 'cycle' ? outputCount : 6}…`}</span>
+          <span>{completed === outputCount ? 'Packing ZIP…' : kind !== 'cycle' && completed >= 6 ? 'Rendering panorama…' : `Rendering ${kind === 'cycle' && switchMode === 'dome' ? 'image' : 'face'} ${Math.floor(completed) + 1} of ${kind === 'cycle' ? outputCount : 6}…`}</span>
           <progress value={completed} max={outputCount} aria-label="Export progress" />
         </div>
       )}

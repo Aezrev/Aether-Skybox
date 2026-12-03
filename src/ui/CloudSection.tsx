@@ -1,4 +1,4 @@
-import { ChevronDown, Cloud, Cloudy, Layers, Waves } from 'lucide-react';
+import { ChevronDown, Cloud, Cloudy, Copy, Layers, Waves } from 'lucide-react';
 import { cloudShapes, colorFields } from '../model/schema';
 import type { ReactNode } from 'react';
 import type { CloudLayer, CloudShape } from '../model/schema';
@@ -23,6 +23,13 @@ export function CloudSection({ layer, basic }: { layer: CloudLayer; basic: boole
   const { title, icon } = layerInfo[layer];
   const sea = layer === 'cloudSea';
   const prefix = layer === 'clouds' ? '' : `${title}: `;
+  const copyButton = layer === 'midClouds' || layer === 'highClouds' ? (
+    <button type="button" className="secondary-button copy-cloud-colors"
+      title="Use the Cloud body, Shadow and Silver lining colors of the Clouds layer"
+      onClick={() => useSkyStore.getState().copyCloudColors(layer)}>
+      <Copy size={14} /> Copy colors from Clouds
+    </button>
+  ) : null;
 
   return (
     <PanelSection
@@ -37,6 +44,7 @@ export function CloudSection({ layer, basic }: { layer: CloudLayer; basic: boole
         <div className="range-group">
           <RangeField layer={layer} name="coverage" label={`${prefix}coverage`.replace(/^c/, 'C')} description="How much of the sky the cloud field occupies." />
           <RangeField layer={layer} name="density" label={`${prefix}density`.replace(/^d/, 'D')} description="Optical density of the clouds." />
+          {copyButton}
         </div>
       ) : (
         <>
@@ -54,6 +62,7 @@ export function CloudSection({ layer, basic }: { layer: CloudLayer; basic: boole
             <ColorField layer={layer} name="shadowColor" label="Shadow" />
             <ColorField layer={layer} name="edgeColor" label="Silver lining" />
           </div>
+          {copyButton}
           <div className="range-group">
             <RangeField layer={layer} name="scale" label="Cloud scale" description="Higher values create smaller forms in the same shell." />
             <RangeField layer={layer} name="softness" label="Softness" description="Width of the transition between clear air and dense cloud." />
