@@ -92,7 +92,7 @@ test('Phase 1 edits survive migration, and the untouched starter loads the updat
   assert.equal(migrated.schemaVersion, SCHEMA_VERSION);
   assert.equal(migrated.title, 'My sunset');
   assert.equal(migrated.seed, '42819');
-  assert.deepEqual(migrated.atmosphere, { ...oldAtmosphere, sunEnabled: true, sunRadius: 0.7, sunIntensity: 0 });
+  assert.deepEqual(migrated.atmosphere, { ...oldAtmosphere, sunEnabled: true, sunRadius: 0.7, sunIntensity: 0, sunRays: 0 });
   assert.ok(!migrated.clouds.enabled && !migrated.stars.enabled && !migrated.moon.enabled);
 });
 

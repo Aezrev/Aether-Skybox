@@ -1,8 +1,8 @@
 import { elementCatalog, elementRanges, MAX_ELEMENTS } from './elements';
 import type { ElementKind, SkyElement } from './elements';
 
-export const SCHEMA_VERSION = 6;
-export const GENERATOR_VERSION = '0.5.0';
+export const SCHEMA_VERSION = 7;
+export const GENERATOR_VERSION = '0.6.0';
 export const MAX_SEED_LENGTH = 80;
 export const MAX_TITLE_LENGTH = 60;
 
@@ -20,6 +20,7 @@ export interface Atmosphere {
   scattering: number;
   sunRadius: number;
   sunIntensity: number;
+  sunRays: number;
 }
 
 export const cloudShapes = ['cumulus', 'cirrus', 'storm', 'towering', 'layered'] as const;
@@ -158,7 +159,9 @@ export const MAX_EXTRA_BODIES = 3;
 export interface SkyLayers {
   atmosphere: Atmosphere;
   clouds: Clouds;
+  midClouds: Clouds;
   highClouds: Clouds;
+  cloudSea: Clouds;
   stars: Stars;
   moon: Moon;
   nebula: Nebula;
@@ -171,15 +174,21 @@ export interface SkyLayers {
 }
 
 export const layerNames = [
-  'atmosphere', 'clouds', 'highClouds', 'stars', 'moon', 'nebula', 'gas', 'dust', 'fog', 'galaxy', 'aurora', 'dayCycle',
+  'atmosphere', 'clouds', 'midClouds', 'highClouds', 'cloudSea', 'stars', 'moon', 'nebula', 'gas', 'dust', 'fog', 'galaxy', 'aurora', 'dayCycle',
 ] as const satisfies readonly (keyof SkyLayers)[];
 export type LayerName = (typeof layerNames)[number];
 export type ToggleLayer = Exclude<LayerName, 'atmosphere'>;
 
+/** Cloud layers, from the lowest above the viewer to the highest, then the sea below. */
+export const cloudLayers = ['clouds', 'midClouds', 'highClouds', 'cloudSea'] as const;
+export type CloudLayer = (typeof cloudLayers)[number];
+
 export const colorFields = {
   atmosphere: ['zenith', 'midSky', 'horizon', 'lowerSky'],
   clouds: ['baseColor', 'shadowColor', 'edgeColor'],
+  midClouds: ['baseColor', 'shadowColor', 'edgeColor'],
   highClouds: ['baseColor', 'shadowColor', 'edgeColor'],
+  cloudSea: ['baseColor', 'shadowColor', 'edgeColor'],
   stars: [],
   moon: ['color'],
   nebula: ['primaryColor', 'secondaryColor'],
@@ -246,9 +255,13 @@ export const numericRanges: { [L in LayerName]: Record<NumberKey<L>, NumericRang
     scattering: fraction,
     sunRadius: { min: 0.1, max: 8, step: 0.05 },
     sunIntensity: { min: 0, max: 4, step: 0.05 },
+    sunRays: fraction,
   },
   clouds: cloudRanges,
+  midClouds: cloudRanges,
   highClouds: cloudRanges,
+  // The sea lies below the viewer: altitude is the depth of its top.
+  cloudSea: { ...cloudRanges, altitude: { min: 0.02, max: 3, step: 0.01 } },
   stars: {
     density: fraction,
     brightness: fraction,
@@ -363,8 +376,21 @@ export const defaultLayers: SkyLayers = {
     scattering: 0.72,
     sunRadius: 0.7,
     sunIntensity: 1.15,
+    sunRays: 0,
   },
   clouds: initialClouds,
+  midClouds: {
+    ...initialClouds,
+    enabled: false,
+    shape: 'towering',
+    coverage: 0.42,
+    density: 0.7,
+    scale: 0.8,
+    altitude: 2.3,
+    thickness: 1.6,
+    windDirection: 80,
+    windSpeed: 0.05,
+  },
   highClouds: {
     ...initialClouds,
     enabled: false,
@@ -379,6 +405,18 @@ export const defaultLayers: SkyLayers = {
     thickness: 0.55,
     windDirection: 115,
     windSpeed: 0.08,
+  },
+  cloudSea: {
+    ...initialClouds,
+    enabled: false,
+    shape: 'layered',
+    coverage: 0.7,
+    density: 0.85,
+    scale: 1.2,
+    altitude: 0.12,
+    thickness: 0.9,
+    windDirection: 40,
+    windSpeed: 0.02,
   },
   stars: { enabled: false, density: 0.7, brightness: 0.68, size: 1, sparkle: 0, band: 0, twinkle: 0 },
   moon: {
@@ -451,13 +489,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+// Fields added after their layer existed. Older projects take the default.
+const laterFields: Partial<Record<LayerName, readonly string[]>> = { atmosphere: ['sunRays'] };
+
 function parseLayer<L extends LayerName>(layer: L, input: unknown): SkyLayers[L] {
   if (!isRecord(input)) throw new Error(`Invalid ${layer} settings.`);
   const result: Record<string, unknown> = {};
   const defaults = defaultLayers[layer];
   const ranges = numericRanges[layer] as Record<string, NumericRange>;
   for (const [field, fallback] of Object.entries(defaults)) {
-    const value = input[field];
+    const value = input[field] === undefined && laterFields[layer]?.includes(field) ? fallback : input[field];
     if (typeof fallback === 'number' && typeof value === 'number' && Number.isFinite(value)) {
       result[field] = normalizeNumber(ranges[field], value);
       continue;
@@ -607,9 +648,10 @@ export function parseProject(value: unknown): SkyProject {
   const beforeSpaceLayers = value.schemaVersion === 3 && value.generatorVersion === '0.4.0' && isRecord(atmosphere);
   const beforeElements = value.schemaVersion === 4 && value.generatorVersion === '0.4.1';
   const beforeDayCycle = value.schemaVersion === 5 && value.generatorVersion === '0.4.2';
+  const beforeCloudLayers = value.schemaVersion === 6 && value.generatorVersion === '0.5.0';
   const current = value.schemaVersion === SCHEMA_VERSION && value.generatorVersion === GENERATOR_VERSION;
   if (
-    (!beforeSpaceLayers && !beforeElements && !beforeDayCycle && !current) ||
+    (!beforeSpaceLayers && !beforeElements && !beforeDayCycle && !beforeCloudLayers && !current) ||
     typeof value.variation !== 'number' || !Number.isInteger(value.variation) || value.variation < 0 ||
     value.variation > 0xffffffff
   ) {
@@ -620,7 +662,9 @@ export function parseProject(value: unknown): SkyProject {
     ...metadata,
     atmosphere: parseLayer('atmosphere', beforeSpaceLayers ? { ...atmosphere, sunEnabled: true } : atmosphere),
     clouds: parseLayer('clouds', value.clouds),
+    midClouds: current ? parseLayer('midClouds', value.midClouds) : defaultLayers.midClouds,
     highClouds: parseLayer('highClouds', value.highClouds),
+    cloudSea: current ? parseLayer('cloudSea', value.cloudSea) : defaultLayers.cloudSea,
     stars: parseLayer('stars', value.stars),
     moon: parseLayer('moon', value.moon),
     nebula: parseLayer('nebula', value.nebula),
@@ -630,8 +674,8 @@ export function parseProject(value: unknown): SkyProject {
     galaxy: beforeSpaceLayers ? defaultLayers.galaxy : parseLayer('galaxy', value.galaxy),
     aurora: parseLayer('aurora', value.aurora),
     bodies: parseBodies(value.bodies),
-    elements: current || beforeDayCycle ? parseElements(value.elements) : [],
-    dayCycle: current ? parseLayer('dayCycle', value.dayCycle) : defaultLayers.dayCycle,
+    elements: current || beforeDayCycle || beforeCloudLayers ? parseElements(value.elements) : [],
+    dayCycle: current || beforeCloudLayers ? parseLayer('dayCycle', value.dayCycle) : defaultLayers.dayCycle,
     variation: value.variation,
   };
 }

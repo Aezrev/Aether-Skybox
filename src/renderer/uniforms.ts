@@ -1,7 +1,7 @@
 import { Color, Vector2, Vector3 } from 'three';
-import { cloudShapes, galaxyProfiles } from '../model/schema';
+import { cloudLayers, cloudShapes, galaxyProfiles } from '../model/schema';
 import { evaluateDayCycle } from '../model/dayCycle';
-import type { Clouds, Moon, SkyBody, SkyProject } from '../model/schema';
+import type { CloudLayer, Clouds, Moon, SkyBody, SkyProject } from '../model/schema';
 import { layerSeed, mulberry32 } from '../model/seed';
 import { viewBasis } from './directions';
 import type { ProjectionOptions, RayBasis } from './directions';
@@ -46,10 +46,10 @@ export function makeUniforms() {
         atmosphere: {
           zenith: new Color(), midSky: new Color(), horizon: new Color(), lowerSky: new Color(),
           lightDirection: new Vector3(), seedOffset: new Vector3(),
-          horizonWidth: 0, haze: 0, scattering: 0, sunEnabled: false, sunRadius: 0, sunIntensity: 0,
+          horizonWidth: 0, haze: 0, scattering: 0, sunEnabled: false, sunRadius: 0, sunIntensity: 0, sunRays: 0,
         },
-        clouds: cloudUniforms(),
-        highClouds: cloudUniforms(),
+        cloudLayers: Array.from({ length: cloudLayers.length }, cloudUniforms),
+        cloudCount: 0,
         stars: {
           enabled: false, seedOffset: new Vector3(), bandAxis: new Vector3(),
           density: 0, brightness: 0, size: 0, sparkle: 0, band: 0, twinkle: 0,
@@ -93,15 +93,32 @@ function setSeedOffset(vector: Vector3, seed: string, layer: string) {
   vector.set(random() * 128, random() * 128, random() * 128);
 }
 
-function setClouds(output: ReturnType<typeof cloudUniforms>, settings: Clouds, seed: string, layer: string) {
+const cloudSeedNames: Record<CloudLayer, string> = {
+  clouds: 'cloud-shell', midClouds: 'mid-cloud-shell', highClouds: 'high-cloud-shell', cloudSea: 'cloud-sea',
+};
+
+/** Height of a layer's base relative to the viewer. The sea's altitude is the depth of its top. */
+export function cloudBaseHeight(layer: CloudLayer, settings: Clouds) {
+  return layer === 'cloudSea' ? -(settings.altitude + settings.thickness) : settings.altitude;
+}
+
+/** Enabled layers ordered from farthest to nearest along a ray: highest shell first, the sea last. */
+export function orderedCloudLayers(project: SkyProject) {
+  return cloudLayers
+    .filter((layer) => project[layer].enabled && project[layer].coverage > 0 && project[layer].density > 0)
+    .sort((first, second) => cloudBaseHeight(second, project[second]) - cloudBaseHeight(first, project[first]));
+}
+
+function setClouds(output: ReturnType<typeof cloudUniforms>, settings: Clouds, seed: string, layer: CloudLayer) {
   const { baseColor, shadowColor, edgeColor, shape, windDirection, windSpeed, ...fields } = settings;
   Object.assign(output, fields);
+  output.altitude = cloudBaseHeight(layer, settings);
   output.shape = cloudShapes.indexOf(shape);
   output.baseColor.set(baseColor);
   output.shadowColor.set(shadowColor);
   output.edgeColor.set(edgeColor);
   output.wind.set(...viewBasis(windDirection, 0).forward).multiplyScalar(windSpeed);
-  setSeedOffset(output.seedOffset, seed, layer);
+  setSeedOffset(output.seedOffset, seed, cloudSeedNames[layer]);
 }
 
 function setBody(output: ReturnType<typeof bodyUniforms>, body: Moon | SkyBody, seed: string) {
@@ -123,7 +140,7 @@ function setBody(output: ReturnType<typeof bodyUniforms>, body: Moon | SkyBody, 
 
 export function setSkyUniforms(uniforms: SkyUniforms, source: SkyProject) {
   const project = evaluateDayCycle(source);
-  const { atmosphere, clouds, highClouds, stars, bodies, nebula, gas, dust, fog, galaxy, aurora } = uniforms.uSky.value;
+  const { atmosphere, stars, bodies, nebula, gas, dust, fog, galaxy, aurora } = uniforms.uSky.value;
   const a = project.atmosphere;
   atmosphere.zenith.set(a.zenith);
   atmosphere.midSky.set(a.midSky);
@@ -135,10 +152,12 @@ export function setSkyUniforms(uniforms: SkyUniforms, source: SkyProject) {
   atmosphere.sunEnabled = a.sunEnabled;
   atmosphere.sunRadius = a.sunRadius * DEGREES;
   atmosphere.sunIntensity = a.sunIntensity;
+  atmosphere.sunRays = a.sunRays;
   atmosphere.lightDirection.set(...viewBasis(a.sunAzimuth, a.sunElevation).forward);
 
-  setClouds(clouds, project.clouds, project.seed, 'cloud-shell');
-  setClouds(highClouds, project.highClouds, project.seed, 'high-cloud-shell');
+  const layers = orderedCloudLayers(project);
+  uniforms.uSky.value.cloudCount = layers.length;
+  layers.forEach((layer, index) => setClouds(uniforms.uSky.value.cloudLayers[index], project[layer], project.seed, layer));
 
   Object.assign(stars, project.stars);
   stars.bandAxis.set(...viewBasis(project.nebula.azimuth + 90, 51).forward);

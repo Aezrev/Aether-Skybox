@@ -1,6 +1,6 @@
 # Aether · Skybox Studio
 
-Aether is a browser editor for procedural fantasy skyboxes. React and TypeScript power the editor, and the same Three.js and WebGL 2 renderer draws the viewport, preset thumbnails, and export files. This package contains the source for version 0.5.0.
+Aether is a browser editor for procedural fantasy skyboxes. React and TypeScript power the editor, and the same Three.js and WebGL 2 renderer draws the viewport, preset thumbnails, and export files. This package contains the source for version 0.6.0.
 
 ## Accomplished so far
 
@@ -13,6 +13,7 @@ Aether is a browser editor for procedural fantasy skyboxes. React and TypeScript
 | Space layers | A Sun switch and dedicated Gas, Dust, Fog, and Galaxy settings alongside the existing Nebula controls. Cosmic Fantasy showcases the space layers. Alien Worlds and Eternal Storm include fog. |
 | Day/night cycle | A time-of-day control that moves the sun and blends night, twilight, and daylight palettes, plus a cycle-pack export with a Roblox LocalScript that switches skies and blends `Lighting` with `ClockTime`. |
 | Scene elements | A library of 46 procedural shapes and effects for distant scenery, magic, celestial bodies, and creatures. Isles Above and Astral Veil are ready-to-edit scenes. |
+| Layered clouds | Four cloud layers, including tall mid-level towers and a cloud sea below the viewer, billowing raymarched shading, and sun rays through cloud gaps. Golden Heavens, Storm Eye, Above the Clouds, and Ember Towers show them off. |
 
 Phase 5 is deferred. Roblox Studio checks for face orientation and full-resolution display are pending.
 
@@ -52,7 +53,8 @@ Choose a preset and use the inspector's layer menu to focus on one effect. **Bas
 
 | Layer | Controls |
 | --- | --- |
-| Sun | Toggle the visible disk and directional atmospheric glow together. The saved azimuth and elevation also serve as the lighting direction for clouds and celestial bodies. |
+| Sun | Toggle the visible disk and directional atmospheric glow together. The saved azimuth and elevation also serve as the lighting direction for clouds and celestial bodies. **Sun rays** adds light shafts that stream from the sun through gaps in the nearest cloud layer. |
+| Clouds | Four independent layers: **Clouds** (low), **Mid clouds** (tall towers), **High clouds** (thin cirrus), and **Cloud sea**, a layer below the viewer for skies seen from above the clouds. Its **Depth below** sets how far under the viewer its top lies. Each layer has its own shape, palette, coverage, density, **Billows**, altitude, thickness, and wind. |
 | Gas | Tint, density, glow, scale, azimuth, and elevation of a seeded emission volume. |
 | Dust | Tint, density, width, scale, and orientation of the lanes that absorb background space light. |
 | Fog | Color, density, height, and turbulence of a foreground layer around the horizon. |
@@ -90,11 +92,11 @@ Clouds and fog composite over the elements, and export bakes each element at the
 - `src/state` owns the shared project, bounded undo history and local persistence.
 - `src/presets` defines parameter-only skies. `npm run thumbnails` renders their thumbnails with the shared shader and saves them, so opening the editor compiles no extra shaders.
 - `src/renderer/SkyRenderer.ts` compiles shaders in the background with `KHR_parallel_shader_compile` where the browser supports it. The viewport keeps its last frame and shows **Compiling shader…** meanwhile. A scene with elements gets a shader built only for the element kinds it uses. Compiling all 46 kinds at once takes over a minute on Windows Direct3D; a few kinds add seconds.
-- `src/renderer` owns the Three.js lifecycle, rotation-only camera, uniform binding and GLSL passes. The shader samples normalized world directions. Stars, gas, galaxy, and nebula sit behind up to four procedurally shaded bodies, with seeded dust attenuating the background. An animated aurora lies behind two independently seeded spherical cloud shells. The clouds use Beer–Lambert transmittance, directional lighting, and world-space wind. Foreground fog composites over the clouds. One exposure, tone-mapping, and sRGB pass applies to the complete image.
+- `src/renderer` owns the Three.js lifecycle, rotation-only camera, uniform binding and GLSL passes. The shader samples normalized world directions. Stars, gas, galaxy, and nebula sit behind up to four procedurally shaded bodies, with seeded dust attenuating the background. An animated aurora lies behind up to four independently seeded spherical cloud shells, composited from the farthest to the nearest. The clouds are raymarched with Beer–Lambert transmittance, a two-lobe phase function, a powder term for dark creases, billowing noise carved into the surface, light marched toward the sun, and aerial perspective. Sun rays sample the nearest layer toward the sun so shafts appear in its gaps. Foreground fog composites over the clouds. One exposure, tone-mapping, and sRGB pass applies to the complete image.
 - `src/model/elements.ts` defines the element catalog and parameter ranges. `src/renderer/shaders/elements` draws the shapes from signed distances, seeded noise, and angular light. The renderer projects each world ray into an element's local basis, sorts elements by depth, and uses the same scene data for the viewport and each export face.
 - `src/export` maps image bases to Roblox properties, flips framebuffer rows, and writes PNGs from a single frozen project and time. Large faces and panoramas sample full-image coordinates in tiles. A worker renders and encodes large exports when the browser supports offscreen WebGL. The exporter reuses one image canvas and reports progress per tile. Cancel stops the worker immediately or the main-thread fallback at its next tile boundary.
 
-The cloud pass uses up to 14 samples during camera or parameter changes. Draft, Balanced, and High use 16, 34, and 56 settled preview samples. Export uses 64 samples for the lower cloud shell. The sample offset comes from the same world direction in every pass.
+The cloud pass uses up to 14 samples during camera or parameter changes. Draft, Balanced, and High use 16, 34, and 56 settled preview samples. Export uses 64 samples per cloud shell, and thick shells take up to 72. The sample offset comes from the same world direction in every pass.
 
 ## Roblox face conversion
 

@@ -11,7 +11,7 @@ import {
   numericRanges,
   parseProject,
 } from '../model/schema';
-import type { BodyKind, BodyNumberKey, CloudShape, ColorKey, GalaxyProfile, LayerName, NumberKey, SkyBody, SkyLayers, SkyProject, ToggleLayer } from '../model/schema';
+import type { BodyKind, BodyNumberKey, CloudLayer, CloudShape, ColorKey, GalaxyProfile, LayerName, NumberKey, SkyBody, SkyLayers, SkyProject, ToggleLayer } from '../model/schema';
 import { elementRanges, makeElement, MAX_ELEMENTS } from '../model/elements';
 import type { ElementKind, ElementNumberKey, SkyElement } from '../model/elements';
 import { createSeed } from '../model/seed';
@@ -20,8 +20,8 @@ import type { VariationGroup, VariationTarget } from '../model/variations';
 import { applyPreset, getPresetLayers } from '../presets/atmospheres';
 import type { SkyPreset } from '../presets/atmospheres';
 
-const STORAGE_KEY = 'aether:project:v6';
-const LEGACY_STORAGE_KEYS = ['aether:project:v5', 'aether:project:v4', 'aether:project:v3', 'aether:project:v2', 'aether:project:v1'];
+const STORAGE_KEY = 'aether:project:v7';
+const LEGACY_STORAGE_KEYS = ['aether:project:v6', 'aether:project:v5', 'aether:project:v4', 'aether:project:v3', 'aether:project:v2', 'aether:project:v1'];
 const HISTORY_LIMIT = 60;
 
 function loadProject(): SkyProject {
@@ -49,7 +49,7 @@ interface SkyState {
   setNumber: <L extends LayerName>(layer: L, key: NumberKey<L>, value: number) => void;
   setEnabled: (layer: ToggleLayer, enabled: boolean) => void;
   setSunEnabled: (enabled: boolean) => void;
-  setCloudShape: (value: CloudShape, layer?: 'clouds' | 'highClouds') => void;
+  setCloudShape: (value: CloudShape, layer?: CloudLayer) => void;
   setGalaxyProfile: (value: GalaxyProfile) => void;
   setTime: (time: number, record?: boolean) => void;
   replaceProject: (project: SkyProject) => void;

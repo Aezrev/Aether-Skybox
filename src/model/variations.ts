@@ -1,4 +1,4 @@
-import { normalizeNumber, numericRanges } from './schema';
+import { cloudLayers, normalizeNumber, numericRanges } from './schema';
 import type { Clouds, NumericRange, SkyProject } from './schema';
 import { elementRanges } from './elements';
 import { layerSeed, mulberry32 } from './seed';
@@ -63,7 +63,7 @@ export function varyProject(project: SkyProject, amount: number, target: Variati
     };
   }
   if (allowed('clouds')) {
-    for (const layer of ['clouds', 'highClouds'] as const) {
+    for (const layer of cloudLayers) {
       const current: Clouds = project[layer];
       const adjust = adjustment(layer);
       const r = numericRanges[layer];

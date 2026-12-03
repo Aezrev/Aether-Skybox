@@ -110,6 +110,10 @@ export function evaluateDayCycle(project: SkyProject, hour = project.dayCycle.ho
   const space = amounts.night;
   return {
     ...project,
+    clouds: cloudTint(project.clouds),
+    midClouds: cloudTint(project.midClouds),
+    highClouds: cloudTint(project.highClouds),
+    cloudSea: cloudTint(project.cloudSea),
     atmosphere: {
       ...project.atmosphere,
       zenith, midSky, horizon, lowerSky,
@@ -117,9 +121,8 @@ export function evaluateDayCycle(project: SkyProject, hour = project.dayCycle.ho
       sunAzimuth: sun.azimuth,
       sunIntensity: project.atmosphere.sunIntensity * amounts.sunDisk,
       scattering: project.atmosphere.scattering * amounts.glow,
+      sunRays: project.atmosphere.sunRays * amounts.sunDisk,
     },
-    clouds: cloudTint(project.clouds),
-    highClouds: cloudTint(project.highClouds),
     stars: { ...project.stars, brightness: project.stars.brightness * space },
     moon: { ...project.moon, glow: project.moon.glow * (0.35 + 0.65 * space) },
     nebula: { ...project.nebula, strength: project.nebula.strength * space },

@@ -11,6 +11,7 @@ struct AtmosphereParameters {
   bool sunEnabled;
   float sunRadius;
   float sunIntensity;
+  float sunRays;
 };
 
 vec3 evaluateAtmosphere(vec3 direction, AtmosphereParameters sky, float time) {

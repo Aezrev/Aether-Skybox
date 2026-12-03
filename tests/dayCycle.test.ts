@@ -75,3 +75,18 @@ test('cycle packs name their phases, leave the sun to Roblox by default and scri
   assert.match(script, /local LATITUDE = 41\.7/);
   assert.equal(script.match(/\{ hour = /g)?.length, 48);
 });
+
+test('schema 6 projects migrate with sun rays off and the new cloud layers disabled', () => {
+  const current = structuredClone(defaultProject);
+  const { midClouds, cloudSea, ...rest } = current;
+  const { sunRays, ...atmosphere } = current.atmosphere;
+  const legacy = { ...rest, atmosphere, schemaVersion: 6, generatorVersion: '0.5.0' };
+  const migrated = parseProject(legacy);
+  assert.equal(migrated.schemaVersion, SCHEMA_VERSION);
+  assert.equal(migrated.generatorVersion, GENERATOR_VERSION);
+  assert.equal(migrated.atmosphere.sunRays, 0);
+  assert.equal(migrated.midClouds.enabled, false);
+  assert.equal(migrated.cloudSea.enabled, false);
+  assert.deepEqual(migrated.dayCycle, current.dayCycle);
+  assert.deepEqual(migrated, { ...current, atmosphere: { ...current.atmosphere, sunRays: 0 }, midClouds, cloudSea });
+});

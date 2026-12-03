@@ -270,6 +270,97 @@ export const presets: readonly SkyPreset[] = [
     },
   },
   {
+    id: 'golden-heavens',
+    name: 'Golden Heavens',
+    seed: 'gilded-ascent',
+    layers: {
+      ...defaultLayers,
+      atmosphere: {
+        ...defaultLayers.atmosphere, zenith: '#16313A', midSky: '#58776A', horizon: '#F0CF7C', lowerSky: '#1B2A2D',
+        haze: 0.12, horizonWidth: 0.42, sunAzimuth: 0, sunElevation: 30, sunRadius: 1.1, sunIntensity: 1.7,
+        scattering: 0.92, sunRays: 0.95,
+      },
+      clouds: {
+        ...defaultLayers.clouds, shape: 'cumulus', coverage: 0.56, density: 0.9, scale: 1.1, erosion: 0.85,
+        altitude: 1.1, thickness: 1.5, lighting: 1, baseColor: '#FFE29A', shadowColor: '#24393B', edgeColor: '#FFF4CC',
+      },
+      midClouds: {
+        ...defaultLayers.midClouds, enabled: true, coverage: 0.42, density: 0.85, scale: 0.75, erosion: 0.8,
+        altitude: 2.9, thickness: 2.2, lighting: 1, baseColor: '#F6D684', shadowColor: '#2C4442', edgeColor: '#FFF0C0',
+      },
+    },
+  },
+  {
+    id: 'storm-eye',
+    name: 'Storm Eye',
+    seed: 'eye-of-the-gale',
+    layers: {
+      ...defaultLayers,
+      atmosphere: {
+        ...defaultLayers.atmosphere, zenith: '#A9C3E6', midSky: '#4F668C', horizon: '#2F3E58', lowerSky: '#121826',
+        haze: 0.08, horizonWidth: 0.3, sunAzimuth: 20, sunElevation: 68, sunRadius: 1.4, sunIntensity: 2.2,
+        scattering: 0.85, sunRays: 0.65,
+      },
+      clouds: {
+        ...defaultLayers.clouds, shape: 'storm', coverage: 0.74, density: 1, scale: 0.9, erosion: 0.9, softness: 0.35,
+        altitude: 0.9, thickness: 2.3, lighting: 1, baseColor: '#BCCAE0', shadowColor: '#121A29', edgeColor: '#F4F8FF',
+        windSpeed: 0.09,
+      },
+      midClouds: {
+        ...defaultLayers.midClouds, enabled: true, coverage: 0.58, density: 0.9, scale: 0.65, erosion: 0.85,
+        altitude: 3.4, thickness: 2, lighting: 0.95, baseColor: '#A3B1D0', shadowColor: '#192234', edgeColor: '#EAF1FF',
+      },
+    },
+  },
+  {
+    id: 'above-the-clouds',
+    name: 'Above the Clouds',
+    seed: 'summit-dusk',
+    layers: {
+      ...defaultLayers,
+      atmosphere: {
+        ...defaultLayers.atmosphere, zenith: '#1B3B52', midSky: '#3D8790', horizon: '#F4B06C', lowerSky: '#2A2236',
+        haze: 0.1, horizonWidth: 0.4, sunAzimuth: 340, sunElevation: 4, sunRadius: 0.9, sunIntensity: 1.4,
+        scattering: 0.9, sunRays: 0.45,
+      },
+      clouds: { ...defaultLayers.clouds, enabled: false },
+      midClouds: {
+        ...defaultLayers.midClouds, enabled: true, shape: 'cirrus', coverage: 0.4, density: 0.5, scale: 1.4,
+        altitude: 4, thickness: 0.6, lighting: 1, baseColor: '#F7C49A', shadowColor: '#4A4466', edgeColor: '#FFE1B6',
+      },
+      highClouds: {
+        ...defaultLayers.highClouds, enabled: true, coverage: 0.34, density: 0.38, baseColor: '#F2C6A8',
+        shadowColor: '#5A4E70', edgeColor: '#FFE6C4',
+      },
+      cloudSea: {
+        ...defaultLayers.cloudSea, enabled: true, shape: 'cumulus', coverage: 0.78, density: 0.9, scale: 1.3, erosion: 0.85,
+        altitude: 0.18, thickness: 1.1, lighting: 1, baseColor: '#F0B08A', shadowColor: '#4A3A5C', edgeColor: '#FFD9A6',
+      },
+    },
+  },
+  {
+    id: 'ember-towers',
+    name: 'Ember Towers',
+    seed: 'ember-cathedral',
+    layers: {
+      ...defaultLayers,
+      atmosphere: {
+        ...defaultLayers.atmosphere, zenith: '#251B38', midSky: '#7E3548', horizon: '#F48A48', lowerSky: '#181833',
+        haze: 0.14, horizonWidth: 0.46, sunAzimuth: 0, sunElevation: 9, sunRadius: 1, sunIntensity: 1.1,
+        scattering: 1, sunRays: 0.35,
+      },
+      clouds: {
+        ...defaultLayers.clouds, shape: 'cumulus', coverage: 0.44, density: 0.95, scale: 0.7, erosion: 0.9,
+        altitude: 1.3, thickness: 2.2, lighting: 1, baseColor: '#FF9E6A', shadowColor: '#35366A', edgeColor: '#FFD08A',
+        windSpeed: 0.03,
+      },
+      midClouds: {
+        ...defaultLayers.midClouds, enabled: true, shape: 'towering', coverage: 0.4, density: 0.9, scale: 0.6,
+        altitude: 3.8, thickness: 2.4, lighting: 1, baseColor: '#E9787A', shadowColor: '#2E3364', edgeColor: '#FFC08A',
+      },
+    },
+  },
+  {
     id: 'isles-above',
     name: 'Isles Above',
     seed: 'amber-archipelago',

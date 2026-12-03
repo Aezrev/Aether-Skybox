@@ -11,7 +11,7 @@ import { ElementsSection } from './ElementsSection';
 import { DayCycleReadout, DayCycleSection } from './DayCycleSection';
 
 const toneFields = [...colorFields.atmosphere, 'horizonWidth', 'haze', 'exposure'] as const;
-const lightFields = ['sunEnabled', 'sunElevation', 'sunAzimuth', 'scattering', 'sunRadius', 'sunIntensity'] as const;
+const lightFields = ['sunEnabled', 'sunElevation', 'sunAzimuth', 'scattering', 'sunRays', 'sunRadius', 'sunIntensity'] as const;
 const starFields = ['enabled', 'density', 'brightness', 'size', 'sparkle', 'band', 'twinkle'] as const;
 const moonFields = ['enabled', 'color', 'elevation', 'azimuth', 'radius', 'phase', 'glow', 'textureScale'] as const;
 
@@ -120,13 +120,16 @@ export function Inspector({ collapsed, onToggle }: { collapsed: boolean; onToggl
                     <RangeField layer="atmosphere" name="scattering" label="Scattering" description="Strength of the atmospheric glow around the light." />
                   </>
                 )}
+                <RangeField layer="atmosphere" name="sunRays" label="Sun rays" description="Strength of light shafts streaming from the sun through gaps in the clouds." />
               </div>
             </PanelSection>}
 
             {visible('clouds') && (
               <>
                 <CloudSection layer="clouds" basic={basic} />
+                <CloudSection layer="midClouds" basic={basic} />
                 <CloudSection layer="highClouds" basic={basic} />
+                <CloudSection layer="cloudSea" basic={basic} />
               </>
             )}
 
